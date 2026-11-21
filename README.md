@@ -6,7 +6,7 @@ Course project – *Artificial Intelligence Based Control Systems* (Part II – 
 
 | Deliverable | File |
 |---|---|
-| IEEE-format report (6 pages) | [`IEEE_report/IEEE_Report_Motor_Fault_ANN.pdf`](IEEE_report/IEEE_Report_Motor_Fault_ANN.pdf) |
+| IEEE-format report (8 pages) | [`IEEE_report/IEEE_Report_Motor_Fault_ANN.pdf`](IEEE_report/IEEE_Report_Motor_Fault_ANN.pdf) |
 | Presentation (PowerPoint, Morph) | [`docs/The Mystery Motor – Presentation.pptx`](docs/) |
 | Speaker script | [`docs/Speaker Script – The Mystery Motor.pdf`](docs/) |
 | Fault-growth animation (10 s) | [`docs/Fault growth animation (10 s).mp4`](docs/) |
@@ -27,6 +27,7 @@ A complete Python simulation + neural-network pipeline:
 ```bash
 pip install -r requirements.txt
 python train.py          # trains everything, saves models/, figures/, results/ (≈ 2 min with the provided dataset)
+python fuzzy.py          # fuzzy maintenance advisor: calibration + figures (≈ 10 s)
 python experiments.py    # reliability studies: noise/load/severity, 10 repeated runs, hidden neurons (≈ 9 min)
 streamlit run app.py     # opens the GUI in the browser
 ```
@@ -44,9 +45,10 @@ streamlit run app.py     # opens the GUI in the browser
 | `dataset.py` | Random simulations → labelled dataset; stratified **training / test / validation** split. |
 | `networks/` | `perceptron.py`, `adaline.py`, `mlp_bp.py` (BP, momentum, adaptive η), `lm.py` (Levenberg-Marquardt), `rbf.py` (fixed centres + pseudo-inverse), `base.py` (activations, metrics, early stopping). |
 | `experiments.py` | Robustness (noise, load, severity), 10 repeated runs, hidden-neuron study → `results/experiments.json`, `figures/exp_*.png`. |
+| `fuzzy.py` | **Fuzzy maintenance advisor** (course Part I): Mamdani system, 9 rules, centroid → urgency 0–100 → Normal / Watch / Plan / Stop. `python fuzzy.py` calibrates it and makes the figures. |
 | `train.py` | Full experiment: detection + diagnosis, all networks, sklearn sanity check, figures, metrics, summary. |
 | `plots.py` | All figures. |
-| `app.py` | Streamlit GUI (7 pages: overview, simulation, dataset, training, results, experiments, live demo). |
+| `app.py` | Streamlit GUI (8 pages: overview, simulation, dataset, training, results, experiments, fuzzy advisor, live demo). |
 | `models/` | `detection_bundle.pkl`, `diagnosis_bundle.pkl` (all trained networks + scaler). |
 | `figures/` | PNG figures for the report. |
 | `results/` | `*_metrics.csv`, `*_results.json`, `summary.md`. |
@@ -160,6 +162,19 @@ then a plateau ≈ 94–95 % up to H = 100. The training error keeps falling whi
 rises slightly (over-fitting); early stopping at point A keeps the large networks accurate.
 
 See `REPORT_NOTES.md` for the interpretation and likely professor questions.
+
+## Fuzzy maintenance advisor (course Part I – fuzzy logic)
+
+The network says **which** fault; a Mamdani fuzzy system decides **what to do**.
+
+* Inputs: **fault confidence** c = 1 − P(healthy) (from the MLP) and **signature strength** s (key feature of the
+  predicted fault rescaled to 0 healthy … 0.35 early … 0.65 medium … 0.9 severe, anchors learned on the training set).
+* 3 + 3 triangular/trapezoidal sets, **9 IF–THEN rules**, AND = min, clipping (min), aggregation = max, **centroid**.
+* Output: urgency 0–100 → Normal (< 25) · Watch (< 50) · Plan maintenance (< 75) · Stop the motor.
+
+Validation set (MLP-BP): median urgency 9 (healthy) → 59 (severity 1) → 79 (severity 2) → 91 (severity 3);
+88 % of healthy motors stay "normal", 94 % of early faults are flagged (watch or plan), 99 % of severe faults → "stop".
+
 
 ## 7. Limitations (say them before you are asked)
 

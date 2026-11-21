@@ -25,7 +25,7 @@
 
 \begin{document}
 
-\title{Artificial Neural Networks for Fault Detection and Diagnosis of Induction Motors Using Simulated Motor Current Signature Analysis}
+\title{Neural Network Fault Diagnosis and Fuzzy Maintenance Decision for Induction Motors Using Motor Current Signature Analysis}
 
 \author{
 \IEEEauthorblockN{Mhamad Naser Dine}
@@ -41,11 +41,11 @@
 \maketitle
 
 \begin{abstract}
-Induction motors drive most industrial processes, and their unexpected failure causes costly downtime. This paper presents a complete, simulation-based pipeline for detecting and diagnosing induction-motor faults from the stator current with artificial neural networks (ANNs). A dynamic $\alpha\beta$ model of a 2.2~kW squirrel-cage motor is solved numerically, and four conditions are injected physically into the model: broken rotor bars, stator inter-turn short circuit, outer-race bearing defect and supply-voltage unbalance, each at three severities. With load variation, parameter spread and sensor noise, 1500 motors are simulated and described by 19 motor-current-signature-analysis (MCSA) features. Seven networks implemented from scratch are compared: Perceptron, ADALINE, multilayer perceptrons (MLPs) trained by back-propagation, with momentum, with an adaptive learning rate and with Levenberg--Marquardt, and a radial-basis-function (RBF) network. Training, test (early stopping) and validation sets follow a three-set cross-validation protocol. Over ten independent runs, the back-propagation MLP reaches $94.0\pm1.5$\,\% diagnosis accuracy (five classes), against $93.3$\,\% for the Perceptron and $77.5$\,\% for the RBF network. On 500 unseen motors it recognises incipient faults in 89\,\% of cases and medium or severe faults in 100\,\%. Robustness studies show that the accuracy is maintained within the training noise range but degrades sharply outside it.
+Induction motors drive most industrial processes, and their unexpected failure causes costly downtime. This paper presents a complete, simulation-based pipeline for detecting and diagnosing induction-motor faults from the stator current with artificial neural networks (ANNs). A dynamic $\alpha\beta$ model of a 2.2~kW squirrel-cage motor is solved numerically, and four conditions are injected physically into the model: broken rotor bars, stator inter-turn short circuit, outer-race bearing defect and supply-voltage unbalance, each at three severities. With load variation, parameter spread and sensor noise, 1500 motors are simulated and described by 19 motor-current-signature-analysis (MCSA) features. Seven networks implemented from scratch are compared: Perceptron, ADALINE, multilayer perceptrons (MLPs) trained by back-propagation, with momentum, with an adaptive learning rate and with Levenberg--Marquardt, and a radial-basis-function (RBF) network. Training, test (early stopping) and validation sets follow a three-set cross-validation protocol. Over ten independent runs, the back-propagation MLP reaches $94.0\pm1.5$\,\% diagnosis accuracy (five classes), against $93.3$\,\% for the Perceptron and $77.5$\,\% for the RBF network. On 500 unseen motors it recognises incipient faults in 89\,\% of cases and medium or severe faults in 100\,\%. Robustness studies show that the accuracy is maintained within the training noise range but degrades sharply outside it. Finally, a Mamdani fuzzy maintenance advisor turns the network output and the strength of the fault signature into a maintenance urgency: 88\,\% of healthy motors are left in normal operation, 94\,\% of incipient faults are flagged for watching or planned maintenance, and 99\,\% of severe faults lead to a stop decision.
 \end{abstract}
 
 \begin{IEEEkeywords}
-Induction motor, fault diagnosis, motor current signature analysis, multilayer perceptron, back-propagation, Levenberg--Marquardt, RBF network.
+Induction motor, fault diagnosis, motor current signature analysis, multilayer perceptron, back-propagation, Levenberg--Marquardt, RBF network, fuzzy logic, Mamdani inference, predictive maintenance.
 \end{IEEEkeywords}
 
 % ----------------------------------------------------------------------------
@@ -60,12 +60,21 @@ This work builds a complete pipeline and uses it to compare the neural networks 
 \item a 19-feature MCSA vector combining time-domain, symmetrical-component, Park's-vector and spectral indicators;
 \item from-scratch implementations of seven networks, evaluated with a three-set cross-validation protocol and early stopping;
 \item a reliability study: ten repeated runs, robustness to noise, load and severity, and the effect of the hidden-layer size;
-\item an interactive Python application (Streamlit) for simulation, training and live diagnosis.
+\item a Mamdani fuzzy maintenance advisor that combines the network output with the fault signature and recommends an action (normal, watch, plan maintenance or stop), so that both parts of the course, neural networks and fuzzy logic, work together;
+\item an interactive Python application (Streamlit) for simulation, training, fuzzy decision and live diagnosis.
 \end{enumerate}
 
 % ----------------------------------------------------------------------------
+\section{Related Work}
+\emph{Motor current signature analysis.} The links between faults and current components are well established: broken bars produce $(1\pm2ks)f_s$ sidebands \cite{thomson2001,bellini2008}, bearing defects produce components at $|f_s\pm kf_o|$ \cite{schoen1995}, and stator faults unbalance the phases and distort Park's vector pattern \cite{cardoso1999,siddique2005}. Time--frequency tools such as wavelet packets extend these indicators to non-stationary conditions \cite{ye2003}.
+
+\emph{Neural networks.} Surveys of artificial intelligence for electrical machines show that MLP and RBF networks are the most common classifiers built on such indicators \cite{filippetti2000,awadallah2003}. More recent machine-learning studies add larger data sets and deep models, but stress the need for training data from realistic operating conditions \cite{lei2020}.
+
+\emph{Fuzzy logic and neuro-fuzzy systems.} Fuzzy logic \cite{zadeh1965} expresses expert knowledge as linguistic IF--THEN rules, and Mamdani inference \cite{mamdani1975} remains the standard for interpretable decision systems. Zidani \emph{et al.} diagnosed stator faults with a fuzzy decision system built on the current Concordia (Park) pattern \cite{zidani2003}, and ANFIS \cite{jang1993} learns the parameters of a fuzzy system with neural-network training. Following this line, our work combines the two: the network performs the diagnosis, and a fuzzy system turns it into a maintenance decision.
+
+% ----------------------------------------------------------------------------
 \section{Methodology Overview}
-Fig.~\ref{fig:pipeline} summarises the pipeline. A virtual motor is simulated under a randomly selected condition, severity and load. Its noisy currents and voltages are converted into features, which are normalised and classified by the network. Two tasks are considered: \emph{fault detection} (healthy versus faulty, one output neuron) and \emph{fault diagnosis} (five classes, one output neuron per class).
+Fig.~\ref{fig:pipeline} summarises the pipeline. A virtual motor is simulated under a randomly selected condition, severity and load. Its noisy currents and voltages are converted into features, which are normalised and classified by the network. Two tasks are considered: \emph{fault detection} (healthy versus faulty, one output neuron) and \emph{fault diagnosis} (five classes, one output neuron per class). A fuzzy advisor finally converts the diagnosis into a maintenance action.
 
 \begin{figure}[!t]
 \centering
@@ -76,7 +85,10 @@ Fig.~\ref{fig:pipeline} summarises the pipeline. A virtual motor is simulated un
 \node[box, below=5mm of s] (x) {19 MCSA\\features};
 \node[box, left=of x] (n) {ANN\\classifier};
 \node[box, left=of n] (o) {Healthy /\\fault type};
+\node[box, below=5mm of o, fill=orange!12] (z) {Fuzzy\\advisor};
+\node[box, right=of z, fill=orange!12] (a) {Action\\(stop, plan…)};
 \draw[->] (m) -- (f); \draw[->] (f) -- (s); \draw[->] (s) -- (x); \draw[->] (x) -- (n); \draw[->] (n) -- (o);
+\draw[->] (o) -- (z); \draw[->] (z) -- (a);
 \end{tikzpicture}
 \caption{Proposed fault detection and diagnosis pipeline.}
 \label{fig:pipeline}
@@ -200,6 +212,38 @@ The RBF network uses $M$ Gaussian neurons $\varphi_j(\mathbf{x})=\exp(-M\|\mathb
 The data are split, stratified by class, into a \emph{training} set (60\,\%) used to adjust the weights, a \emph{test} set (20\,\%) used for early stopping, and a \emph{validation} set (20\,\%) used only for the final, unbiased evaluation. During training the test error is monitored after every epoch, and the weights at its minimum (point~A, Fig.~\ref{fig:learning}) are kept \cite{prechelt1998}. Default hyper-parameters: $\eta=0.02$, 300 epochs (100 for LM), $\mu_0=0.01$ and $M=40$ centres.
 
 % ----------------------------------------------------------------------------
+\section{Fuzzy Maintenance Advisor}
+A diagnosis alone does not tell the operator what to do. A one-broken-bar motor and a three-broken-bar motor receive the same label, but they do not require the same action. We therefore add a Mamdani fuzzy inference system \cite{mamdani1975} after the network (Fig.~\ref{fig:pipeline}).
+
+\subsection{Inputs and Output}
+\emph{Fault confidence} $c=1-P(\text{healthy})$ is taken from the output of the MLP. \emph{Signature strength} $s\in[0,1]$ measures how strongly the key feature of the predicted fault deviates from a healthy motor: the larger BRB sideband for broken bars, $I_2/I_1$ for the inter-turn short, the larger bearing component for bearing defects, and $V_2/V_1$ for supply unbalance. Each key feature is rescaled by piecewise-linear interpolation through anchor points learned on the training set: the healthy median ($s=0$), the healthy 95th percentile ($0.15$), and the medians of severities 1, 2 and 3 ($0.35$, $0.65$, $0.9$). The output is the \emph{maintenance urgency} $u\in[0,100]$, mapped to four actions: normal operation ($u<25$), watch ($25$--$50$), plan maintenance ($50$--$75$), and stop the motor ($u\ge75$).
+
+\subsection{Fuzzy Sets, Rules and Inference}
+Each input has three triangular or trapezoidal sets (Low/Medium/High and Weak/Moderate/Strong), and the output has four (None/Watch/Plan/Stop), as shown in Fig.~\ref{fig:fuzzymf}. Table~\ref{tab:rules} lists the nine rules. A rule's strength is the minimum of its two input memberships (AND). Its output set is clipped at that strength (min implication), all clipped sets are combined with the maximum, and the crisp urgency is the centre of gravity, $u^*=\sum u\,\mu(u)/\sum\mu(u)$. The system is implemented in NumPy, like the networks.
+
+\begin{table}[!t]
+\caption{Fuzzy Rule Base: Urgency as a Function of $c$ and $s$}
+\label{tab:rules}
+\centering\footnotesize
+\begin{tabular}{@{}lccc@{}}
+\toprule
+ & $s$ Weak & $s$ Moderate & $s$ Strong\\
+\midrule
+$c$ Low    & None  & Watch & Watch\\
+$c$ Medium & Watch & Plan  & Plan\\
+$c$ High   & Watch & Plan  & \textbf{Stop}\\
+\bottomrule
+\end{tabular}
+\end{table}
+
+\begin{figure*}[!t]
+\centering
+\includegraphics[width=\textwidth]{fuzzy_mf.png}
+\caption{Membership functions of the fuzzy maintenance advisor: (a) fault confidence from the network, (b) signature strength from the current, (c) maintenance urgency.}
+\label{fig:fuzzymf}
+\end{figure*}
+
+% ----------------------------------------------------------------------------
 \section{Results}
 \begin{figure*}[t]
 \centering
@@ -312,17 +356,36 @@ A fresh pool of 500 motors, never used for training, was simulated and diagnosed
 The MLP was trained with $H=1$ to $100$ hidden neurons, with three runs per size (Fig.~\ref{fig:hidden}). With one or two neurons the network under-fits (60\,\% and 84\,\%). From $H\approx8$ the validation accuracy reaches a plateau of about 95\,\%. Larger networks keep lowering the training error, while their end-of-training test error rises slightly (over-fitting). Early stopping at point A keeps them as accurate as the smaller networks.
 
 
+\subsection{Fuzzy Maintenance Decision}
+The advisor was applied to the 300 validation motors, using the MLP-BP outputs (Fig.~\ref{fig:fuzzyu}). The median urgency rises with the true severity: 9 for healthy motors, 59 for severity~1, 79 for severity~2 and 91 for severity~3. 88\,\% of healthy motors are left in normal operation, and 5\,\% receive a false ``plan maintenance''. For incipient faults, 31\,\% are sent to ``watch'' and 63\,\% to ``plan maintenance'', so 94\,\% are flagged without stopping the machine. 57\,\% of severity-2 faults and 99\,\% of severity-3 faults lead to ``stop''. The fuzzy layer therefore turns a five-class label into a graded, explainable decision that follows the real damage. The network never received the severity as a target.
+
+\begin{figure}[!t]
+\centering
+\includegraphics[width=\columnwidth]{fuzzy_urgency.png}
+\caption{Fuzzy maintenance urgency versus true fault severity (validation set). Dotted lines: action thresholds.}
+\label{fig:fuzzyu}
+\end{figure}
+
 % ----------------------------------------------------------------------------
 \section{Discussion}
 \emph{MLP versus RBF.} The sigmoid neurons of the MLP respond globally, since each one splits the whole input space with a hyperplane. The Gaussian neurons of the RBF network respond only near their centre. With fixed random centres and a single width set by the largest distance, 40 centres cannot cover a 19-dimensional space, and the result depends strongly on which centres are drawn ($77.5\pm3.9$\,\%). RBF training is, however, about a thousand times faster, because it reduces to one linear least-squares solution with no local minima. Selecting the centres with a supervised method or with clustering would be the natural improvement.
 
 \emph{Role of the features.} The physics-based features make the problem almost linear, which is why the Perceptron performs well. The hidden layer becomes decisive when the information is spread over fewer or less direct features (Fig.~\ref{fig:regions}).
 
-\emph{Limitations.} The data are simulated. The inter-turn short neglects the circulating current in the shorted loop. The bearing fault is modelled as a torque oscillation, without a vibration sensor. Saturation and slot harmonics are ignored. The networks would therefore have to be re-trained or fine-tuned on measured currents, for example from the Paderborn bearing benchmark \cite{lessmeier2016} or from a laboratory test bench.
+\emph{Neural networks and fuzzy logic together.} The two parts of the system have complementary roles. The network learns the decision boundaries from data, which a human could not write as rules for 19 features. The fuzzy system encodes maintenance knowledge that is easy to read and adjust, which is what an operator needs to trust a stop decision.
+
+% ----------------------------------------------------------------------------
+\section{Limitations}
+\begin{itemize}
+\item \emph{Simulated data:} the inter-turn short neglects the circulating current in the shorted loop, the bearing fault is a torque oscillation without a vibration sensor, and saturation and slot harmonics are ignored. The networks must be re-trained or fine-tuned on measured currents, for example the Paderborn benchmark \cite{lessmeier2016} or a laboratory test bench.
+\item \emph{Noise:} accuracy falls quickly when the sensor noise exceeds the training range.
+\item \emph{Fuzzy design:} the membership functions and rules were set by hand. Tuning them with data, as ANFIS does \cite{jang1993}, would reduce the false ``plan'' alarms on healthy motors.
+\item \emph{Single snapshot:} each diagnosis uses 3~s of signal. Following the urgency over time (prognosis) is not addressed.
+\end{itemize}
 
 % ----------------------------------------------------------------------------
 \section{Conclusion}
-A complete, simulation-based fault detection and diagnosis system for induction motors was developed, from a physical motor model with injected faults to MCSA features and seven neural networks implemented from scratch. The back-propagation MLP is the most accurate and most reliable network ($94.0\pm1.5$\,\% over ten runs for five classes). It detects 89\,\% of incipient faults and all medium and severe faults on unseen motors, while Levenberg--Marquardt offers the fastest convergence. The study also shows the value of repeated runs, of early stopping and of training under realistic noise. Future work includes validation on measured data, estimation of the fault severity, and prognosis of the remaining useful life.
+A complete, simulation-based fault detection and diagnosis system for induction motors was developed, from a physical motor model with injected faults to MCSA features and seven neural networks implemented from scratch. The back-propagation MLP is the most accurate and most reliable network ($94.0\pm1.5$\,\% over ten runs for five classes). It detects 89\,\% of incipient faults and all medium and severe faults on unseen motors, while Levenberg--Marquardt offers the fastest convergence. A Mamdani fuzzy advisor placed after the network turns the diagnosis into a maintenance action whose urgency follows the true damage, which joins the two parts of the course in one system. The study also shows the value of repeated runs, of early stopping and of training under realistic noise. Future work includes validation on measured data, ANFIS tuning of the fuzzy advisor, and prognosis of the remaining useful life.
 
 \section*{Acknowledgment}
 The authors thank Prof. Hadi Y. Kanaan for his guidance in the course \emph{AI-Based Control Systems}. The code, data and interactive application are available from the authors.
@@ -334,11 +397,20 @@ The authors thank Prof. Hadi Y. Kanaan for his guidance in the course \emph{AI-B
 \bibitem{thomson2001} W. T. Thomson and M. Fenger, ``Current signature analysis to detect induction motor faults,'' \emph{IEEE Ind. Appl. Mag.}, vol. 7, no. 4, pp. 26--34, Jul./Aug. 2001.
 \bibitem{haykin1999} S. Haykin, \emph{Neural Networks: A Comprehensive Foundation}, 2nd ed. Upper Saddle River, NJ, USA: Prentice Hall, 1999.
 \bibitem{goode1995} P. V. Goode and M.-Y. Chow, ``Using a neural/fuzzy system to extract heuristic knowledge of incipient faults in induction motors: Part I---Methodology,'' \emph{IEEE Trans. Ind. Electron.}, vol. 42, no. 2, pp. 131--138, Apr. 1995.
-\bibitem{krause2002} P. C. Krause, O. Wasynczuk, and S. D. Sudhoff, \emph{Analysis of Electric Machinery and Drive Systems}, 2nd ed. Piscataway, NJ, USA: Wiley-IEEE Press, 2002.
 \bibitem{bellini2008} A. Bellini, F. Filippetti, C. Tassoni, and G.-A. Capolino, ``Advances in diagnostic techniques for induction machines,'' \emph{IEEE Trans. Ind. Electron.}, vol. 55, no. 12, pp. 4109--4126, Dec. 2008.
-\bibitem{tallam2002} R. M. Tallam, T. G. Habetler, and R. G. Harley, ``Transient model for induction machines with stator winding turn faults,'' \emph{IEEE Trans. Ind. Appl.}, vol. 38, no. 3, pp. 632--637, May/Jun. 2002.
 \bibitem{schoen1995} R. R. Schoen, T. G. Habetler, F. Kamran, and R. G. Bartheld, ``Motor bearing damage detection using stator current monitoring,'' \emph{IEEE Trans. Ind. Appl.}, vol. 31, no. 6, pp. 1274--1279, Nov./Dec. 1995.
 \bibitem{cardoso1999} A. J. M. Cardoso, S. M. A. Cruz, and D. S. B. Fonseca, ``Inter-turn stator winding fault diagnosis in three-phase induction motors, by Park's vector approach,'' \emph{IEEE Trans. Energy Convers.}, vol. 14, no. 3, pp. 595--598, Sep. 1999.
+\bibitem{siddique2005} A. Siddique, G. S. Yadava, and B. Singh, ``A review of stator fault monitoring techniques of induction motors,'' \emph{IEEE Trans. Energy Convers.}, vol. 20, no. 1, pp. 106--114, Mar. 2005.
+\bibitem{ye2003} Z. Ye, B. Wu, and A. Sadeghian, ``Current signature analysis of induction motor mechanical faults by wavelet packet decomposition,'' \emph{IEEE Trans. Ind. Electron.}, vol. 50, no. 6, pp. 1217--1228, Dec. 2003.
+\bibitem{filippetti2000} F. Filippetti, G. Franceschini, C. Tassoni, and P. Vas, ``Recent developments of induction motor drives fault diagnosis using AI techniques,'' \emph{IEEE Trans. Ind. Electron.}, vol. 47, no. 5, pp. 994--1004, Oct. 2000.
+\bibitem{awadallah2003} M. A. Awadallah and M. M. Morcos, ``Application of AI tools in fault diagnosis of electrical machines and drives---An overview,'' \emph{IEEE Trans. Energy Convers.}, vol. 18, no. 2, pp. 245--251, Jun. 2003.
+\bibitem{lei2020} Y. Lei, B. Yang, X. Jiang, F. Jia, N. Li, and A. K. Nandi, ``Applications of machine learning to machine fault diagnosis: A review and roadmap,'' \emph{Mech. Syst. Signal Process.}, vol. 138, Art. no. 106587, 2020.
+\bibitem{zadeh1965} L. A. Zadeh, ``Fuzzy sets,'' \emph{Inf. Control}, vol. 8, no. 3, pp. 338--353, 1965.
+\bibitem{mamdani1975} E. H. Mamdani and S. Assilian, ``An experiment in linguistic synthesis with a fuzzy logic controller,'' \emph{Int. J. Man-Mach. Stud.}, vol. 7, no. 1, pp. 1--13, 1975.
+\bibitem{zidani2003} F. Zidani, M. E. H. Benbouzid, D. Diallo, and M. S. Na\"it-Sa\"id, ``Induction motor stator faults diagnosis by a current Concordia pattern-based fuzzy decision system,'' \emph{IEEE Trans. Energy Convers.}, vol. 18, no. 4, pp. 469--475, Dec. 2003.
+\bibitem{jang1993} J.-S. R. Jang, ``ANFIS: Adaptive-network-based fuzzy inference system,'' \emph{IEEE Trans. Syst., Man, Cybern.}, vol. 23, no. 3, pp. 665--685, May/Jun. 1993.
+\bibitem{krause2002} P. C. Krause, O. Wasynczuk, and S. D. Sudhoff, \emph{Analysis of Electric Machinery and Drive Systems}, 2nd ed. Piscataway, NJ, USA: Wiley-IEEE Press, 2002.
+\bibitem{tallam2002} R. M. Tallam, T. G. Habetler, and R. G. Harley, ``Transient model for induction machines with stator winding turn faults,'' \emph{IEEE Trans. Ind. Appl.}, vol. 38, no. 3, pp. 632--637, May/Jun. 2002.
 \bibitem{rosenblatt1958} F. Rosenblatt, ``The perceptron: A probabilistic model for information storage and organization in the brain,'' \emph{Psychol. Rev.}, vol. 65, no. 6, pp. 386--408, 1958.
 \bibitem{widrow1960} B. Widrow and M. E. Hoff, ``Adaptive switching circuits,'' in \emph{IRE WESCON Conv. Rec.}, pt. 4, 1960, pp. 96--104.
 \bibitem{rumelhart1986} D. E. Rumelhart, G. E. Hinton, and R. J. Williams, ``Learning representations by back-propagating errors,'' \emph{Nature}, vol. 323, pp. 533--536, Oct. 1986.

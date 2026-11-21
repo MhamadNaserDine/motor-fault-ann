@@ -28,6 +28,7 @@ from dataset import generate_dataset
 from networks import MODEL_NAMES, build_model
 import plots
 import train as T
+import fuzzy as FZ
 
 st.set_page_config(page_title="Motor Fault ANN", page_icon="⚙️", layout="wide")
 ROOT = os.path.dirname(os.path.abspath(__file__))
@@ -217,10 +218,24 @@ def symptom_checks(fd, sig):
                          for r in rows]).set_index("symptom")
 
 
+@st.cache_data(show_spinner=False)
+def load_fuzzy_cal():
+    return FZ.load_calibration() if os.path.exists(FZ.CALIB_PATH) else None
+
+
+def fuzzy_box(adv):
+    """Coloured box with the fuzzy advisor's decision."""
+    txt = (f"### {adv['icon']} {adv['action']}\n"
+           f"Fuzzy maintenance urgency **{adv['urgency']:.0f} / 100** · fault confidence c = {adv['confidence']:.2f} · "
+           f"signature strength s = {adv['signature']:.2f}")
+    u = adv["urgency"]
+    (st.success if u < 25 else st.info if u < 50 else st.warning if u < 75 else st.error)(txt)
+
+
 # ------------------------------------------------------------------ sidebar
 PAGES = ["0 · Overview", "1 · Motor simulation", "2 · Dataset generation", "3 · Training",
-         "4 · Results & comparison", "5 · Experiments", "6 · Live diagnosis demo"]
-ICON = {"0": "🏠", "1": "⚡", "2": "🗂️", "3": "🧠", "4": "📊", "5": "🔬", "6": "🩺"}
+         "4 · Results & comparison", "5 · Experiments", "6 · Fuzzy maintenance advisor", "7 · Live diagnosis demo"]
+ICON = {"0": "🏠", "1": "⚡", "2": "🗂️", "3": "🧠", "4": "📊", "5": "🔬", "6": "🎛️", "7": "🩺"}
 st.sidebar.markdown("## ⚙️ Motor Fault ANN")
 st.sidebar.caption("Fault detection & diagnosis of induction motors with artificial neural networks\n\n"
                    "AI-Based Control Systems · USJ – ESIB")
@@ -270,7 +285,8 @@ if page.startswith("0"):
 <div class="step"><b>3 · Measurement</b><span>3 currents + voltages with sensor noise</span></div><div class="arrow">➜</div>
 <div class="step"><b>4 · 19 features</b><span>FFT sidebands, unbalance, Park's vector…</span></div><div class="arrow">➜</div>
 <div class="step"><b>5 · Neural network</b><span>Perceptron … MLP-LM, RBF</span></div><div class="arrow">➜</div>
-<div class="step"><b>6 · Verdict</b><span>Healthy ✅ / which fault ⚠️ + confidence</span></div>
+<div class="step"><b>6 · Verdict</b><span>Healthy ✅ / which fault ⚠️ + confidence</span></div><div class="arrow">➜</div>
+<div class="step"><b>7 · Fuzzy advisor</b><span>urgency 0–100 → normal / watch / plan / stop</span></div>
 </div>""", unsafe_allow_html=True)
     c1, c2 = st.columns([1, 1])
     with c1:
@@ -286,7 +302,7 @@ if page.startswith("0"):
             "page": [f"{ICON[p[0]]} {p[4:]}" for p in PAGES[1:]],
             "goal": ["see what each fault looks like", "create the training data", "teach the networks",
                      "compare the 7 networks", "test reliability (noise, load, size, repeats)",
-                     "diagnose a new, unknown motor"]}).set_index("page"))
+                     "turn the diagnosis into an action (fuzzy logic)", "diagnose a new, unknown motor"]}).set_index("page"))
     fig_cmp = os.path.join(ROOT, "figures", "diagnosis_comparison.png")
     if os.path.exists(fig_cmp):
         st.subheader("Main result")
@@ -330,6 +346,9 @@ elif page.startswith("1"):
         (st.error if v["faulty"] else st.success)(msg)
         ok = "✔ the network is right" if v["cls"] == cond_s else "✘ the network is wrong"
         st.caption(f"Condition you simulated (ground truth): **{truth}**, load {load_s*100:.0f} % → {ok}")
+        _cal = load_fuzzy_cal()
+        if _cal is not None:
+            fuzzy_box(FZ.advise(f, v["proba"], _cal))
 
     m1, m2, m3 = st.columns(3)
     m1.metric("Mean speed", f"{sig['speed_rpm'].mean():.0f} rpm")
@@ -636,7 +655,56 @@ elif page.startswith("5"):
                        f"stopping at point A is what keeps the big networks accurate.")
 
 
-# ================================================================== 6. LIVE DEMO
+# ================================================================== 6. FUZZY ADVISOR
+elif page.startswith("6"):
+    page_header("Step 6 · Decision (fuzzy logic)", "Fuzzy maintenance advisor",
+                "turn the network's diagnosis into an action: normal, watch, plan maintenance or stop the motor.")
+    st.markdown("""
+The neural network says **which** fault. A **Mamdani fuzzy system** (course Part I) then decides **what to do**:
+
+| | Variable | Fuzzy sets |
+|---|---|---|
+| Input 1 | **Fault confidence c** = 1 − P(healthy), from the network | Low · Medium · High |
+| Input 2 | **Signature strength s**: how strong the fault's key feature is (0 = healthy, 0.35 = early, 0.65 = medium, 0.9 = severe) | Weak · Moderate · Strong |
+| Output | **Maintenance urgency u** (0–100) | None · Watch · Plan · Stop |
+
+Inference: **AND = min**, implication = **min (clipping)**, aggregation = **max**, defuzzification = **centroid**.
+""")
+    show(plots.fuzzy_membership())
+    c1, c2 = st.columns([1, 1.1])
+    with c1:
+        st.subheader("Rule base (9 rules)")
+        rb = pd.DataFrame([[FZ.RULES[(a, b)] for b in FZ.SIGN] for a in FZ.CONF],
+                          index=[f"c is {a}" for a in FZ.CONF], columns=[f"s is {b}" for b in FZ.SIGN])
+        st.table(rb)
+        st.caption("Read: IF confidence is High AND signature is Strong THEN urgency is Stop.")
+    with c2:
+        st.subheader("Control surface")
+        show(plots.fuzzy_surface())
+    st.subheader("Try it")
+    a1, a2 = st.columns(2)
+    c_in = a1.slider("Fault confidence c", 0.0, 1.0, 0.85, 0.01)
+    s_in = a2.slider("Signature strength s", 0.0, 1.0, 0.40, 0.01)
+    u_val, det = FZ.infer(c_in, s_in, detail=True)
+    act, icon = FZ.action(u_val)
+    fuzzy_box({"icon": icon, "action": act, "urgency": u_val, "confidence": c_in, "signature": s_in})
+    st.table(pd.DataFrame([{"rule": f"IF c is {a} AND s is {b}", "THEN urgency is": out, "strength (min)": round(w, 2)}
+                           for a, b, out, w in det["fired"]]).set_index("rule"))
+    show(plots.fuzzy_inference(det, u_val))
+    p_res = os.path.join(ROOT, "results", "fuzzy_results.json")
+    if os.path.exists(p_res):
+        st.subheader("Validation: does the urgency follow the real severity?")
+        img = os.path.join(ROOT, "figures", "fuzzy_urgency_by_severity.png")
+        if os.path.exists(img):
+            st.image(img)
+        A = pd.DataFrame(json.load(open(p_res))["actions"]).T
+        A.index = ["Healthy", "Severity 1 (early)", "Severity 2", "Severity 3 (severe)"][:len(A)]
+        st.dataframe((A * 100).round(1).astype(str) + " %", width="stretch")
+        conclusion("Healthy motors mostly get “Normal operation”, early faults get “Watch” or “Plan maintenance”, "
+                   "and severe faults get “Stop the motor”: the fuzzy advisor turns the diagnosis into a graded, "
+                   "explainable decision.")
+
+# ================================================================== 7. LIVE DEMO
 else:
     page_header("Step 6 · Use", "Live diagnosis demo",
                 "test the trained network on a new motor and check whether its answer is right.")
@@ -697,6 +765,10 @@ else:
             st.subheader("Diagnosis")
             msg = f"### {CLASSES[cg]} {ICONS[cg]}\nconfidence {pg[cg]*100:.1f} %"
             (st.success if cg == 0 else st.warning)(msg)
+            _cal = load_fuzzy_cal()
+            if _cal is not None:
+                st.subheader("Fuzzy advisor")
+                fuzzy_box(FZ.advise(x, pg, _cal))
         with c2:
             show(plots.confidence_bars(pg, CLASSES, f"{mg.name} – output"))
         with st.expander("🔓 Reveal the true condition"):

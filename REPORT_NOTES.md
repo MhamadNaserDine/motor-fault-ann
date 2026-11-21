@@ -46,6 +46,11 @@ are of the same order as the normal imperfections of a healthy motor.
 * **Network size:** under-fitting with 1–2 hidden neurons, plateau from H ≈ 4; bigger networks only over-fit more
   (handled by early stopping).
 
+## Fuzzy maintenance advisor
+* Mamdani system after the network: inputs fault confidence c and signature strength s, 9 rules, centroid → urgency 0–100.
+* Validation: healthy → normal 88 %, early faults flagged 94 %, severe faults → stop 99 %.
+* Why: the network gives a label; the fuzzy layer gives a graded, explainable action — both parts of the course.
+
 ## Likely professor questions
 
 **1. Why do you need an MLP if the Perceptron already gets ~93 %?**
@@ -89,3 +94,8 @@ The features were chosen because they are standard MCSA indicators that also exi
 The features have very different scales (A, %, dB). Without normalisation, the large inputs saturate the
 tanh neurons (φ' ≈ 0, so learning stops) and dominate the RBF distances. The mean/std are computed on the
 training set only. Otherwise information from the test/validation sets would leak into training.
+
+**8. Why fuzzy logic after the network, and not only a threshold?**
+A threshold gives yes/no. The fuzzy system combines two uncertain quantities (how sure the network is, how strong the
+signature is) with readable IF–THEN rules and gives a smooth urgency. An engineer can read and change a rule
+("IF confidence is High AND signature is Strong THEN Stop"), which builds trust in a stop decision.

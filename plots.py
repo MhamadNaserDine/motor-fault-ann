@@ -420,3 +420,63 @@ def breakdown_plot(rows, by, labels, title):
     ax.set_title(title)
     fig.tight_layout()
     return fig
+
+
+# ====================================================================== fuzzy maintenance advisor (fuzzy.py)
+def fuzzy_membership():
+    import fuzzy as F
+    fig, ax = plt.subplots(1, 3, figsize=(12, 3.1))
+    xs = np.linspace(0, 1, 401)
+    for k, (name, sets, uni) in enumerate([("Fault confidence c (from the network)", F.CONF, xs),
+                                           ("Signature strength s (from the current)", F.SIGN, xs),
+                                           ("Maintenance urgency u (output)", F.URG, F.U)]):
+        for j, (lab, spec) in enumerate(sets.items()):
+            y = F.mf(uni, spec)
+            ax[k].plot(uni, y, lw=2, color=COLORS[j % len(COLORS)], label=lab)
+            ax[k].fill_between(uni, y, alpha=0.08, color=COLORS[j % len(COLORS)])
+        ax[k].set_title(name)
+        ax[k].set_ylim(0, 1.08)
+        ax[k].set_ylabel("μ")
+        ax[k].legend(fontsize=8)
+    fig.tight_layout()
+    return fig
+
+
+def fuzzy_surface():
+    import fuzzy as F
+    cc, ss = np.meshgrid(np.linspace(0, 1, 41), np.linspace(0, 1, 41))
+    zz = np.vectorize(F.infer)(cc, ss)
+    fig = plt.figure(figsize=(6, 4.6))
+    ax = fig.add_subplot(projection="3d")
+    ax.plot_surface(cc, ss, zz, cmap="viridis", edgecolor="none", alpha=0.95)
+    ax.set_xlabel("confidence c")
+    ax.set_ylabel("signature s")
+    ax.set_zlabel("urgency u")
+    ax.view_init(28, -125)
+    fig.tight_layout()
+    return fig
+
+
+def fuzzy_inference(det, u, title="Mamdani inference: clipped rule outputs, aggregation and centroid"):
+    """Output universe with every fired rule's clipped set, the max-aggregation and the centroid u*."""
+    import fuzzy as F
+    fig, ax = plt.subplots(figsize=(8, 3.2))
+    names = list(F.URG)
+    for j, lab in enumerate(names):
+        ax.plot(F.U, F.mf(F.U, F.URG[lab]), color=COLORS[j], lw=1, ls="--", alpha=0.6)
+        ax.text(F.URG[lab][2] if F.URG[lab][0] == "tri" else np.mean(F.URG[lab][2:4]), 1.03, lab,
+                ha="center", fontsize=8, color=COLORS[j])
+    for a, b, out, w in det["fired"]:
+        ax.fill_between(F.U, np.minimum(w, F.mf(F.U, F.URG[out])), color=COLORS[names.index(out)], alpha=0.25)
+    ax.plot(F.U, det["aggregate"], color="k", lw=2, label="aggregated output (max)")
+    ax.axvline(u, color="#c0392b", lw=2.5, label=f"centroid u* = {u:.0f}")
+    for y in (25, 50, 75):
+        ax.axvline(y, color="grey", ls=":", lw=0.8)
+    ax.set_xlim(0, 100)
+    ax.set_ylim(0, 1.12)
+    ax.set_xlabel("maintenance urgency u")
+    ax.set_ylabel("μ")
+    ax.legend(loc="upper left", fontsize=8)
+    ax.set_title(title)
+    fig.tight_layout()
+    return fig

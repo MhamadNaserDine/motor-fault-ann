@@ -1,0 +1,59 @@
+{
+ "by_severity": [
+  {
+   "severity": 0,
+   "mean": 14.3,
+   "25%": 9.2,
+   "50%": 9.2,
+   "75%": 9.3
+  },
+  {
+   "severity": 1,
+   "mean": 52.1,
+   "25%": 35.0,
+   "50%": 58.9,
+   "75%": 65.0
+  },
+  {
+   "severity": 2,
+   "mean": 78.8,
+   "25%": 68.4,
+   "50%": 79.2,
+   "75%": 89.9
+  },
+  {
+   "severity": 3,
+   "mean": 90.3,
+   "25%": 90.8,
+   "50%": 90.8,
+   "75%": 90.8
+  }
+ ],
+ "actions": {
+  "0": {
+   "Normal operation": 0.883,
+   "Plan maintenance": 0.05,
+   "Stop the motor": 0.0,
+   "Watch \u2013 check again soon": 0.067
+  },
+  "1": {
+   "Normal operation": 0.056,
+   "Plan maintenance": 0.625,
+   "Stop the motor": 0.014,
+   "Watch \u2013 check again soon": 0.306
+  },
+  "2": {
+   "Normal operation": 0.0,
+   "Plan maintenance": 0.43,
+   "Stop the motor": 0.57,
+   "Watch \u2013 check again soon": 0.0
+  },
+  "3": {
+   "Normal operation": 0.0,
+   "Plan maintenance": 0.012,
+   "Stop the motor": 0.988,
+   "Watch \u2013 check again soon": 0.0
+  }
+ },
+ "n": 300
+}
