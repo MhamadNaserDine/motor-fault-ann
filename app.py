@@ -339,16 +339,16 @@ elif page.startswith("1"):
         st.warning("No trained network found – run `python train.py` (or train on page 3) to get the ANN verdict. "
                    "The symptom checklist below still works.")
     else:
-        msg = f"### {'FAULTY ⚠️ – ' + CLASSES[v['cls']] if v['faulty'] else 'HEALTHY ✅'}\n" \
-              f"ANN verdict ({v['model']}), confidence **{v['conf']*100:.0f} %**"
-        if "p_faulty" in v:
-            msg += f" · detection network: probability of a fault **{v['p_faulty']*100:.0f} %**"
+        # one compact line: verdict + confidence + fuzzy action
+        head = f"⚠️ **FAULTY – {CLASSES[v['cls']]}**" if v["faulty"] else "✅ **HEALTHY**"
+        msg = f"{head} · {v['model']} confidence **{v['conf']*100:.0f} %**"
+        _cal = load_fuzzy_cal()
+        if _cal is not None:
+            adv = FZ.advise(f, v["proba"], _cal)
+            msg += f" · Action: **{adv['action']}** (urgency {adv['urgency']:.0f}/100)"
         (st.error if v["faulty"] else st.success)(msg)
         ok = "✔ the network is right" if v["cls"] == cond_s else "✘ the network is wrong"
         st.caption(f"Condition you simulated (ground truth): **{truth}**, load {load_s*100:.0f} % → {ok}")
-        _cal = load_fuzzy_cal()
-        if _cal is not None:
-            fuzzy_box(FZ.advise(f, v["proba"], _cal))
 
     m1, m2, m3 = st.columns(3)
     m1.metric("Mean speed", f"{sig['speed_rpm'].mean():.0f} rpm")
